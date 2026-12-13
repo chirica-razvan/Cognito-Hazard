@@ -10,3 +10,5 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# Samsung Health Sensor SDK talks to the Health Platform over binder; keep it intact in release builds.
+-keep class com.samsung.android.service.health.tracking.** { *; }
