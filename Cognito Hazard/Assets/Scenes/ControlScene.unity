@@ -3127,8 +3127,8 @@ MonoBehaviour:
     rule: 0
   instructionText: {fileID: 22954701}
   bannerText: {fileID: 708517226}
-  noGoDuration: 3
-  pauseBetweenTrials: 0.5
+  noGoDuration: 1.2
+  pauseBetweenTrials: 0.4
 --- !u!1001 &679233436
 PrefabInstance:
   m_ObjectHideFlags: 0
