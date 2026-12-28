@@ -109,3 +109,5 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ss]ceneDependencyCache*
 Cognito Hazard/.idea/.idea.Cognito Hazard/.idea/workspace.xml
 Cognito Hazard/.idea/.idea.Cognito Hazard/.idea/projectSettingsUpdater.xml
+Cognito Hazard/Assets/Resources/supabase.json
+Cognito Hazard/Assets/Resources/supabase.json.meta

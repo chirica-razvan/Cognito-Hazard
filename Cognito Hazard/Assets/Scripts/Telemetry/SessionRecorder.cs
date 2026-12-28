@@ -33,6 +33,8 @@ public class SessionRecorder : MonoBehaviour
     [SerializeField] private float lookAwayAngle = 45f;
 
     private readonly Dictionary<string, string> unwritten = new Dictionary<string, string>();
+    private readonly Dictionary<string, List<object[]>> runRows = new Dictionary<string, List<object[]>>();
+    private Coroutine upload;
     private Guid runId, participantId;
     private DateTime startedAt;
     private DateTime? endedAt;
@@ -63,7 +65,10 @@ public class SessionRecorder : MonoBehaviour
         {
             (stress, sickness, presence) = (s, k, p);
             CloseRun();
+            if (upload != null) StopCoroutine(upload);
+            upload = StartCoroutine(SupabaseUploader.SendPending());
         };
+        upload = StartCoroutine(SupabaseUploader.SendPending());
     }
 
     private void Update()
@@ -122,6 +127,7 @@ public class SessionRecorder : MonoBehaviour
             Append("participants", participantId, ParticipantCode, platform);
             return;
         }
+        AddRunRow("participants", participantId, ParticipantCode, platform);
         string saved = File.ReadAllLines(path)[1].Split(',')[2];
         if (saved != platform)
             Debug.LogError($"[Telemetrie] {ParticipantCode} a facut Baseline pe {saved}, acum ruleaza pe {platform}.");
@@ -190,13 +196,21 @@ public class SessionRecorder : MonoBehaviour
             isStress ? lookWallSec : (float?)null,
             isStress ? lookTestSec : (float?)null,
             isStress ? lookbackCount : (int?)null);
+        SupabaseUploader.Enqueue(startedAt, runId, runRows, Columns);
         Debug.Log($"[Telemetrie] Run {runId} salvat ({endReason}).");
     }
 
     private string PathFor(string table) => Path.Combine(Folder, $"{ParticipantCode}_{table}.csv");
 
+    private void AddRunRow(string table, params object[] values)
+    {
+        if (!runRows.TryGetValue(table, out var rows)) runRows[table] = rows = new List<object[]>();
+        rows.Add(values);
+    }
+
     private void Append(string table, params object[] values)
     {
+        AddRunRow(table, values);
         unwritten.TryGetValue(table, out string waiting);
         unwritten[table] = waiting + ToCsvRow(values) + "\n";
         foreach (string name in unwritten.Keys.ToArray())
