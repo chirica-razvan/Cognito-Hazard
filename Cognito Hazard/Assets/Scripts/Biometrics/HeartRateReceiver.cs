@@ -151,7 +151,7 @@ public class HeartRateReceiver : MonoBehaviour
             p.t >= 0 ? p.t.ToString(c) : "",
             p.seq.ToString(c),
             p.src,
-            p.hr >= 0 ? p.hr.ToString(c) : "", // gol, niciodata 0, cand lipseste
+            p.hr > 0 ? p.hr.ToString(c) : "", // ceasul trimite 0 cand nu are citire; in CSV ramane gol
             p.hrStatus != int.MinValue ? p.hrStatus.ToString(c) : "",
             string.Join(";", p.ibi),
             string.Join(";", p.ibiStatus));
