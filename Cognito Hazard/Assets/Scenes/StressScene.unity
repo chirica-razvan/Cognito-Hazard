@@ -3363,7 +3363,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   HydraulicPress: {fileID: 460868382}
-  hydraulicSound: {fileID: 8300000, guid: 7262e4a04db27a9428617bf529becb0c, type: 3}
+  hydraulicSoundStart: {fileID: 8300000, guid: 5fc49146e7198364080c97fa9e5b1ff4, type: 3}
+  hydraulicSoundLoop: {fileID: 8300000, guid: 5a9401c25e8afca449ec66bcdf37c943, type: 3}
+  hydraulicSoundEnd: {fileID: 8300000, guid: 401f5e53836b6a943a3fdfb75195df32, type: 3}
+  volume: 1
+  spatialBlend: 1
+  minDistance: 10
+  playerTarget: {fileID: 0}
   distance: 33.98199
   durationInSeconds: 180
 --- !u!1001 &493489093
