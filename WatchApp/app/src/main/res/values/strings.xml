@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Cognito Hazard Watch companion</string>
+    <string name="hello_world">Hello, %1$s!</string>
+</resources>
