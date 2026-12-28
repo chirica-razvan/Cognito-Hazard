@@ -18,6 +18,21 @@ public class QuizManager : MonoBehaviour
         public bool Congruent => ink == meaning;
     }
 
+    public struct TrialResult
+    {
+        public int index;
+        public DateTime shownAt;
+        public string word, ink, rule, expected, pressed;
+        public bool congruent, isCorrect;
+        public float? reactionTimeMs;
+    }
+
+    public event Action<int> TestStarted;
+    public event Action TrialShown;
+    public event Action<TrialResult> TrialCompleted;
+    public event Action TestEnded;
+    public event Action<int, int, int?> RatingsAnswered;
+
     private static readonly ButtonColor[] Colors = { ButtonColor.Red, ButtonColor.Yellow, ButtonColor.Blue, ButtonColor.Green };
 
     [SerializeField] private TMP_Text instructionText;
@@ -25,8 +40,11 @@ public class QuizManager : MonoBehaviour
     [SerializeField] private float noGoDuration = 1.2f;
     [SerializeField] private float pauseBetweenTrials = 0.4f;
 
+    [Tooltip("Doar in scena de stres.")]
+    [SerializeField] private bool askPresence;
+
     [Header("Generare test (multipli de 8 = perfect echilibrat pe culori)")]
-    [Tooltip("0 = seed nou la fiecare rulare. Pune seed-ul din log ca sa reproduci exact o sesiune.")]
+    [Tooltip("0 = seed nou la fiecare rulare. Pune seed-ul din runs.csv ca sa reproduci exact o sesiune.")]
     [SerializeField] private int seed;
     [SerializeField] private int inkTrials = 64;
     [SerializeField] private int wordTrials = 16;
@@ -38,6 +56,8 @@ public class QuizManager : MonoBehaviour
     private bool accepting;
     private float shownAt;
     private float reactionTime;
+    private bool stopped;
+    private int rating;
 
     private void Start()
     {
@@ -54,6 +74,8 @@ public class QuizManager : MonoBehaviour
         pressed = (ButtonColor)button;
         reactionTime = Time.time - shownAt;
     }
+
+    public void StopTest() => stopped = true;
 
     private IEnumerator RunTest()
     {
@@ -74,39 +96,87 @@ public class QuizManager : MonoBehaviour
         instructionText.text = "";
         yield return new WaitForSeconds(pauseBetweenTrials);
 
-        Debug.Log("seed;index;word;ink;meaning;rule;congruent;pressed;correct;rt");
+        TestStarted?.Invoke(seed);
         int correct = 0;
 
-        for (int index = 0; index < trials.Length; index++)
+        for (int index = 0; index < trials.Length && !stopped; index++)
         {
             var trial = trials[index];
             Show(trial);
             pressed = ButtonColor.None;
             reactionTime = 0f;
             shownAt = Time.time;
+            var shownAtUtc = DateTime.UtcNow;
+            TrialShown?.Invoke();
             accepting = true;
 
             float deadline = trial.rule == Rule.NoGo
                 ? shownAt + noGoDuration
                 : float.PositiveInfinity;
 
-            while (accepting && Time.time < deadline)
+            while (accepting && !stopped && Time.time < deadline)
                 yield return null;
 
             accepting = false;
+            if (stopped && pressed == ButtonColor.None) break;
 
             bool isCorrect = pressed == Expected(trial);
             if (isCorrect) correct++;
 
-            Debug.Log($"{seed};{index};{trial.word};{trial.ink};{trial.meaning};{trial.rule};{trial.Congruent};{pressed};{isCorrect};{(pressed == ButtonColor.None ? "" : reactionTime.ToString("F3"))}");
+            TrialCompleted?.Invoke(new TrialResult
+            {
+                index = index,
+                shownAt = shownAtUtc,
+                word = trial.word,
+                ink = trial.ink.ToString(),
+                rule = trial.rule.ToString(),
+                congruent = trial.Congruent,
+                expected = Expected(trial).ToString(),
+                pressed = pressed.ToString(),
+                isCorrect = isCorrect,
+                reactionTimeMs = pressed == ButtonColor.None ? null : reactionTime * 1000f
+            });
 
             instructionText.text = "";
             bannerText.text = "";
             yield return new WaitForSeconds(pauseBetweenTrials);
         }
 
-        instructionText.color = Color.white;
+        TestEnded?.Invoke();
+
+        instructionText.text = "";
+        bannerText.text = "";
+        yield return new WaitForSeconds(1f);
+        yield return AskRating("Cat de stresat te-ai simtit?", 1, 10);
+        int stress = rating;
+        yield return AskRating("Cat de rau (ameteala, greata) ti-a fost?", 0, 10);
+        int sickness = rating;
+        int? presence = null;
+        if (askPresence)
+        {
+            yield return AskRating("Cat de prezent te-ai simtit in camera?", 1, 10);
+            presence = rating;
+        }
+        RatingsAnswered?.Invoke(stress, sickness, presence);
+
+        bannerText.text = "";
         instructionText.text = $"Final: {correct} din {trials.Length} corecte";
+    }
+
+    private IEnumerator AskRating(string question, int min, int max)
+    {
+        rating = 5;
+        instructionText.color = Color.white;
+        bannerText.text = $"<size=60%>{question} ({min}-{max})";
+        while (true)
+        {
+            instructionText.text = $"{rating}\n<size=40%>ROSU: -   VERDE: +   ALBASTRU: OK";
+            accepting = true;
+            while (accepting) yield return null;
+            if (pressed == ButtonColor.Blue) yield break;
+            if (pressed == ButtonColor.Red) rating = Mathf.Max(min, rating - 1);
+            if (pressed == ButtonColor.Green) rating = Mathf.Min(max, rating + 1);
+        }
     }
 
     // Set fix (aceeasi compozitie pentru toti), ordine amestecata per participant cu constrangeri.
