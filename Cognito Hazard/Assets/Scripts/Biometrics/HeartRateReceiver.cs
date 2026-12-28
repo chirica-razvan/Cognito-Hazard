@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Collections.Generic;
@@ -48,6 +49,8 @@ public class HeartRateReceiver : MonoBehaviour
     public string CsvPath { get; private set; }
     public long PacketsReceived { get; private set; }
     public long PacketsLost { get; private set; }
+
+    public readonly ConcurrentQueue<HrPacket> Pending = new ConcurrentQueue<HrPacket>();
 
     public HrPacket Latest { get { lock (latestLock) return latest; } }
     public bool IsStale
@@ -131,6 +134,7 @@ public class HeartRateReceiver : MonoBehaviour
 
             csv.WriteLine(ToCsvRow(p));
             lock (latestLock) latest = p;
+            Pending.Enqueue(p);
         }
     }
 
