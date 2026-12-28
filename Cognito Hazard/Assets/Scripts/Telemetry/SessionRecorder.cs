@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.XR;
 
@@ -18,10 +17,9 @@ public class SessionRecorder : MonoBehaviour
         ["trials"] = "run_id,trial_index,shown_at,word,ink,rule,congruent,expected,pressed,is_correct,reaction_time_ms,wall_proximity,look_wall_ms",
         ["heart_rate"] = "run_id,received_at,seq,bpm,status,ibi_ms"
     };
+    private const string ParticipantKey = "Telemetry.ParticipantId";
     private const float LookHysteresis = 5f;
 
-    [Tooltip("Cod anonim (ex. P001). Acelasi in ambele scene pentru acelasi participant.")]
-    [SerializeField] private string participantCode = "TEST";
     [SerializeField] private Phase phase;
     [SerializeField] private QuizManager quiz;
 
@@ -49,17 +47,13 @@ public class SessionRecorder : MonoBehaviour
 
     public float Proximity => Mathf.Clamp01(1f - Gap(wall.position) / Gap(wallStart));
 
+    private string ParticipantCode => "P" + participantId.ToString("N").Substring(0, 8).ToUpperInvariant();
+
     public static string Folder => Path.Combine(Application.persistentDataPath, "telemetry");
 
     private void Awake()
     {
-        if (!Regex.IsMatch(participantCode, "^[A-Za-z0-9_-]+$"))
-        {
-            Debug.LogError($"[Telemetrie] Cod de participant invalid: '{participantCode}'. Testul nu porneste.");
-            quiz.enabled = false;
-            enabled = false;
-            return;
-        }
+        LoadOrCreateParticipantId();
         if (phase == Phase.Stress) wallStart = wall.position;
         quiz.TestStarted += BeginRun;
         quiz.TrialShown += () => lookWallSecAtShown = lookWallSec;
@@ -96,7 +90,7 @@ public class SessionRecorder : MonoBehaviour
 
     private void BeginRun(int testSeed)
     {
-        LoadOrCreateParticipant();
+        SaveParticipant();
         runId = Guid.NewGuid();
         startedAt = DateTime.UtcNow;
         seed = testSeed;
@@ -106,25 +100,31 @@ public class SessionRecorder : MonoBehaviour
             wallLast = wall.position;
         }
         runOpen = true;
-        Debug.Log($"[Telemetrie] {participantCode} {phase}, run {runId}, seed {seed}, in {Folder}");
+        Debug.Log($"[Telemetrie] {ParticipantCode} {phase}, run {runId}, seed {seed}, in {Folder}");
     }
 
-    private void LoadOrCreateParticipant()
+    private void LoadOrCreateParticipantId()
+    {
+        if (phase == Phase.Stress && Guid.TryParse(PlayerPrefs.GetString(ParticipantKey), out participantId)) return;
+        if (phase == Phase.Stress)
+            Debug.LogWarning("[Telemetrie] Nu exista participant din Baseline; generez unul nou.");
+        participantId = Guid.NewGuid();
+        PlayerPrefs.SetString(ParticipantKey, participantId.ToString());
+        PlayerPrefs.Save();
+    }
+
+    private void SaveParticipant()
     {
         string platform = XRSettings.isDeviceActive && !XRSettings.loadedDeviceName.StartsWith("Mock") ? "VR" : "PC";
         string path = PathFor("participants");
-        if (File.Exists(path))
+        if (!File.Exists(path))
         {
-            string[] saved = File.ReadAllLines(path)[1].Split(',');
-            participantId = Guid.Parse(saved[0]);
-            if (saved[2] != platform)
-                Debug.LogError($"[Telemetrie] {participantCode} a fost inregistrat pe {saved[2]}, acum ruleaza pe {platform}. Verifica codul participantului.");
+            Append("participants", participantId, ParticipantCode, platform);
             return;
         }
-        if (phase == Phase.Stress)
-            Debug.LogWarning($"[Telemetrie] {participantCode} nu are Baseline inregistrat. Verifica codul participantului.");
-        participantId = Guid.NewGuid();
-        Append("participants", participantId, participantCode, platform);
+        string saved = File.ReadAllLines(path)[1].Split(',')[2];
+        if (saved != platform)
+            Debug.LogError($"[Telemetrie] {ParticipantCode} a facut Baseline pe {saved}, acum ruleaza pe {platform}.");
     }
 
     private void RecordTrial(QuizManager.TrialResult t)
@@ -193,7 +193,7 @@ public class SessionRecorder : MonoBehaviour
         Debug.Log($"[Telemetrie] Run {runId} salvat ({endReason}).");
     }
 
-    private string PathFor(string table) => Path.Combine(Folder, $"{participantCode}_{table}.csv");
+    private string PathFor(string table) => Path.Combine(Folder, $"{ParticipantCode}_{table}.csv");
 
     private void Append(string table, params object[] values)
     {
