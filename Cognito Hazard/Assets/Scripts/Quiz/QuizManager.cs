@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class QuizManager : MonoBehaviour
 {
@@ -42,6 +43,9 @@ public class QuizManager : MonoBehaviour
 
     [Tooltip("Doar in scena de stres.")]
     [SerializeField] private bool askPresence;
+
+    [Tooltip("Scena incarcata dupa scor, la apasarea oricarui buton. Gol = testul se opreste la scor.")]
+    [SerializeField] private string nextScene;
 
     [Header("Generare test (multipli de 8 = perfect echilibrat pe culori)")]
     [Tooltip("0 = seed nou la fiecare rulare. Pune seed-ul din runs.csv ca sa reproduci exact o sesiune.")]
@@ -161,6 +165,12 @@ public class QuizManager : MonoBehaviour
 
         bannerText.text = "";
         instructionText.text = $"Final: {correct} din {trials.Length} corecte";
+        if (string.IsNullOrEmpty(nextScene)) yield break;
+
+        instructionText.text += "\n<size=40%>Apasa orice buton pentru a continua experimentul";
+        accepting = true;
+        while (accepting) yield return null;
+        SceneManager.LoadScene(nextScene);
     }
 
     private IEnumerator AskRating(string question, int min, int max)

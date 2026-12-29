@@ -4,7 +4,7 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-12-13T17:17:31.034771700Z">
+        <DropdownSelection timestamp="2026-12-29T14:29:38.593676200Z">
           <Target type="DEFAULT_BOOT">
             <handle>
               <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\Razvan\.android\avd\Galaxy_Watch.avd" />

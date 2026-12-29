@@ -3116,6 +3116,7 @@ MonoBehaviour:
   noGoDuration: 1.2
   pauseBetweenTrials: 0.4
   askPresence: 0
+  nextScene: StressScene
   seed: 0
   inkTrials: 64
   wordTrials: 16

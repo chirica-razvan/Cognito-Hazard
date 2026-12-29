@@ -37,6 +37,7 @@ public class SessionRecorder : MonoBehaviour
     private readonly Dictionary<string, string> unwritten = new Dictionary<string, string>();
     private readonly Dictionary<string, List<object[]>> runRows = new Dictionary<string, List<object[]>>();
     private Coroutine upload;
+    private HydraulicPressScript press;
     private Guid runId, participantId;
     private DateTime startedAt;
     private DateTime? endedAt;
@@ -82,7 +83,11 @@ public class SessionRecorder : MonoBehaviour
     {
         LoadOrCreateParticipantId();
         if (phase == Phase.Rest) return;
-        if (phase == Phase.Stress) wallStart = wall.position;
+        if (phase == Phase.Stress)
+        {
+            wallStart = wall.position;
+            press = wall.GetComponent<HydraulicPressScript>();
+        }
         quiz.TestStarted += s => BeginRun(s);
         quiz.TrialShown += () => lookWallSecAtShown = lookWallSec;
         quiz.TrialCompleted += RecordTrial;
@@ -105,7 +110,7 @@ public class SessionRecorder : MonoBehaviour
 
         TrackLook();
         TrackWall();
-        if (Proximity >= 1f && endReason == null)
+        if ((Proximity >= 1f || press.SequenceHasEnded) && endReason == null)
         {
             endReason = "wall";
             quiz.StopTest();
