@@ -51,6 +51,12 @@ public class SessionRecorder : MonoBehaviour
 
     public float Proximity => Mathf.Clamp01(1f - Gap(wall.position) / Gap(wallStart));
 
+    public void MarkWallEnd()
+    {
+        if (endReason == null)
+            endReason = "wall";
+    }
+
     private string ParticipantCode => "P" + participantId.ToString("N").Substring(0, 8).ToUpperInvariant();
 
     public static string Folder => Path.Combine(Application.persistentDataPath, "telemetry");

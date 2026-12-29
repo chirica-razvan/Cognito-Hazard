@@ -1,23 +1,30 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 
 public class HydraulicPressScript : MonoBehaviour
 {
     [SerializeField] private GameObject HydraulicPress;
+    [SerializeField] private QuizManager quizManager;
 
     [Header("Sunete")]
     public AudioClip hydraulicSoundStart;
     public AudioClip hydraulicSoundLoop;
     public AudioClip hydraulicSoundEnd;
     [SerializeField, Range(0f, 1f)] private float volume = 1f;
-    [SerializeField, Range(0f, 1f)] private float spatialBlend = 1f; // 0 = 2D, 1 = 3D
-    [SerializeField] private float minDistance = 10f; // până la această distanță se aude la volum maxim
+    [SerializeField, Range(0f, 1f)] private float spatialBlend = 1f;
+    [SerializeField] private float minDistance = 2.5f;
+    [SerializeField] private float maxDistance = 40f;
+    [SerializeField] private AudioRolloffMode rolloffMode = AudioRolloffMode.Linear;
 
     [Header("Mișcare")]
     [SerializeField] private Transform playerTarget;
     [SerializeField] private float distance = 35.5f;
     [SerializeField] private float durationInSeconds = 180f;
 
+    public event Action SequenceEnded;
+
     private bool isMoving = false;
+    private bool sequenceEnded = false;
     private float speed;
     private float distanceTraveled = 0f;
     private float moveDirection = 1f;
@@ -26,29 +33,73 @@ public class HydraulicPressScript : MonoBehaviour
     private AudioSource loopSource;
     private AudioSource endSource;
 
+    public bool IsMoving => isMoving;
+    public bool SequenceHasEnded => sequenceEnded;
+    public float DurationInSeconds => durationInSeconds;
+    public float DistanceTraveled => distanceTraveled;
+    public float TotalDistance => distance;
+    public float Progress => distance > 0f ? Mathf.Clamp01(distanceTraveled / distance) : 0f;
+    public float ElapsedTime => speed > 0f ? distanceTraveled / speed : 0f;
+
     void Awake()
     {
+        if (quizManager == null)
+            quizManager = FindFirstObjectByType<QuizManager>();
+
         startSource = CreateSource(hydraulicSoundStart, false);
         loopSource = CreateSource(hydraulicSoundLoop, true);
         endSource = CreateSource(hydraulicSoundEnd, false);
+
+        if (quizManager != null)
+        {
+            quizManager.TestStarted += OnTestStarted;
+            quizManager.TestEnded += OnTestEnded;
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (quizManager != null)
+        {
+            quizManager.TestStarted -= OnTestStarted;
+            quizManager.TestEnded -= OnTestEnded;
+        }
+    }
+
+    private void OnTestStarted(int seed)
+    {
+        sequenceEnded = false;
+        StartMoving();
+    }
+
+    private void OnTestEnded()
+    {
+        EndSequence();
     }
 
     private AudioSource CreateSource(AudioClip clip, bool loop)
     {
-        // Sursa stă pe perete, ca sunetul să se miște odată cu el
         AudioSource source = HydraulicPress.AddComponent<AudioSource>();
         source.clip = clip;
         source.loop = loop;
         source.playOnAwake = false;
+        ApplyAudioSettings(source);
+        return source;
+    }
+
+    private void ApplyAudioSettings(AudioSource source)
+    {
+        if (source == null) return;
         source.volume = volume;
         source.spatialBlend = spatialBlend;
-        source.minDistance = minDistance;
-        return source;
+        source.minDistance = Mathf.Max(0.1f, minDistance);
+        source.maxDistance = Mathf.Max(source.minDistance + 0.1f, maxDistance);
+        source.rolloffMode = rolloffMode;
     }
 
     public void StartMoving()
     {
-        if (isMoving)
+        if (isMoving || sequenceEnded)
             return;
 
         if (playerTarget != null)
@@ -61,7 +112,6 @@ public class HydraulicPressScript : MonoBehaviour
         if (distanceTraveled >= distance)
             return;
 
-        // Viteza se calculează o singură dată, după ce știm distanța reală
         if (distanceTraveled == 0f)
             speed = distance / durationInSeconds;
 
@@ -80,6 +130,24 @@ public class HydraulicPressScript : MonoBehaviour
         Debug.Log("Hydraulic Press has stopped moving.");
     }
 
+    public void EndSequence()
+    {
+        if (sequenceEnded)
+            return;
+
+        sequenceEnded = true;
+        isMoving = false;
+        StopAllSounds();
+        SequenceEnded?.Invoke();
+    }
+
+    public void StopAllSounds()
+    {
+        if (startSource != null) startSource.Stop();
+        if (loopSource != null) loopSource.Stop();
+        if (endSource != null) endSource.Stop();
+    }
+
     private void PlayStartAndLoop()
     {
         endSource.Stop();
@@ -90,7 +158,6 @@ public class HydraulicPressScript : MonoBehaviour
         if (hydraulicSoundStart != null)
         {
             startSource.PlayScheduled(startTime);
-            // Loop-ul începe exact când se termină Start
             loopTime += (double)hydraulicSoundStart.samples / hydraulicSoundStart.frequency;
         }
 
@@ -103,7 +170,6 @@ public class HydraulicPressScript : MonoBehaviour
     private void PlayEnd()
     {
         Debug.Log($"END de pe {name}, parcurs {distanceTraveled}/{distance}", this);
-        // Stop() anulează și loop-ul programat, dacă Start încă se auzea
         startSource.Stop();
         loopSource.Stop();
 
@@ -113,11 +179,9 @@ public class HydraulicPressScript : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Space))
-            StartMoving();
-
-        if (Input.GetKeyDown(KeyCode.Backspace))
-            StopMoving();
+        ApplyAudioSettings(startSource);
+        ApplyAudioSettings(loopSource);
+        ApplyAudioSettings(endSource);
 
         if (!isMoving)
             return;
@@ -128,6 +192,6 @@ public class HydraulicPressScript : MonoBehaviour
         distanceTraveled += step;
 
         if (distanceTraveled >= distance)
-            StopMoving();
+            EndSequence();
     }
 }
