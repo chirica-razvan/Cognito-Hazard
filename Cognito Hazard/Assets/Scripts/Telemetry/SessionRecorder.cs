@@ -83,6 +83,7 @@ public class SessionRecorder : MonoBehaviour
     {
         LoadOrCreateParticipantId();
         if (phase == Phase.Rest) return;
+        if (HeartRateReceiver.Instance == null) new GameObject("HeartRateReceiver").AddComponent<HeartRateReceiver>();
         if (phase == Phase.Stress)
         {
             wallStart = wall.position;

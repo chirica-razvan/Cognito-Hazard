@@ -18,6 +18,7 @@ public class HydraulicPressScript : MonoBehaviour
 
     [Header("Mișcare")]
     [SerializeField] private Transform playerTarget;
+    [SerializeField] private float stopGap = 0.5f;
     [SerializeField] private float distance = 35.5f;
     [SerializeField] private float durationInSeconds = 180f;
 
@@ -102,10 +103,14 @@ public class HydraulicPressScript : MonoBehaviour
         if (isMoving || sequenceEnded)
             return;
 
+        if (playerTarget == null && Camera.main != null)
+            playerTarget = Camera.main.transform;
+
         if (playerTarget != null)
         {
             float deltaZ = playerTarget.position.z - HydraulicPress.transform.position.z;
-            distance = distanceTraveled + Mathf.Abs(deltaZ);
+            float halfThickness = HydraulicPress.transform.lossyScale.z / 2f;
+            distance = distanceTraveled + Mathf.Max(0f, Mathf.Abs(deltaZ) - halfThickness - stopGap);
             moveDirection = Mathf.Sign(deltaZ);
         }
 
