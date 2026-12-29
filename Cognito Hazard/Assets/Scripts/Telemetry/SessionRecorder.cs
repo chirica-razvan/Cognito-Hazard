@@ -8,7 +8,7 @@ using UnityEngine.XR;
 
 public class SessionRecorder : MonoBehaviour
 {
-    private enum Phase { Baseline, Stress }
+    private enum Phase { Baseline, Stress, Rest }
 
     private static readonly Dictionary<string, string> Columns = new Dictionary<string, string>
     {
@@ -19,6 +19,8 @@ public class SessionRecorder : MonoBehaviour
     };
     private const string ParticipantKey = "Telemetry.ParticipantId";
     private const float LookHysteresis = 5f;
+
+    private static bool participantFromRest;
 
     [SerializeField] private Phase phase;
     [SerializeField] private QuizManager quiz;
@@ -39,7 +41,7 @@ public class SessionRecorder : MonoBehaviour
     private DateTime startedAt;
     private DateTime? endedAt;
     private string endReason;
-    private int seed;
+    private int? seed;
     private bool runOpen;
     private int? stress, sickness, presence;
     private Vector3 playerAnchor, wallStart, wallLast;
@@ -53,11 +55,29 @@ public class SessionRecorder : MonoBehaviour
 
     public static string Folder => Path.Combine(Application.persistentDataPath, "telemetry");
 
+    public static SessionRecorder StartRest()
+    {
+        var host = new GameObject("RestRecorder");
+        host.SetActive(false);
+        var recorder = host.AddComponent<SessionRecorder>();
+        recorder.phase = Phase.Rest;
+        host.SetActive(true);
+        recorder.BeginRun(null);
+        return recorder;
+    }
+
+    public void FinishRest()
+    {
+        EndRun("completed");
+        CloseRun();
+    }
+
     private void Awake()
     {
         LoadOrCreateParticipantId();
+        if (phase == Phase.Rest) return;
         if (phase == Phase.Stress) wallStart = wall.position;
-        quiz.TestStarted += BeginRun;
+        quiz.TestStarted += s => BeginRun(s);
         quiz.TrialShown += () => lookWallSecAtShown = lookWallSec;
         quiz.TrialCompleted += RecordTrial;
         quiz.TestEnded += () => EndRun(endReason ?? "completed");
@@ -93,7 +113,7 @@ public class SessionRecorder : MonoBehaviour
         CloseRun();
     }
 
-    private void BeginRun(int testSeed)
+    private void BeginRun(int? testSeed)
     {
         SaveParticipant();
         runId = Guid.NewGuid();
@@ -110,7 +130,9 @@ public class SessionRecorder : MonoBehaviour
 
     private void LoadOrCreateParticipantId()
     {
-        if (phase == Phase.Stress && Guid.TryParse(PlayerPrefs.GetString(ParticipantKey), out participantId)) return;
+        bool reuse = phase == Phase.Stress || (phase == Phase.Baseline && participantFromRest);
+        participantFromRest = phase == Phase.Rest;
+        if (reuse && Guid.TryParse(PlayerPrefs.GetString(ParticipantKey), out participantId)) return;
         if (phase == Phase.Stress)
             Debug.LogWarning("[Telemetrie] Nu exista participant din Baseline; generez unul nou.");
         participantId = Guid.NewGuid();
@@ -130,7 +152,7 @@ public class SessionRecorder : MonoBehaviour
         AddRunRow("participants", participantId, ParticipantCode, platform);
         string saved = File.ReadAllLines(path)[1].Split(',')[2];
         if (saved != platform)
-            Debug.LogError($"[Telemetrie] {ParticipantCode} a facut Baseline pe {saved}, acum ruleaza pe {platform}.");
+            Debug.LogError($"[Telemetrie] {ParticipantCode} a inceput pe {saved}, acum ruleaza pe {platform}.");
     }
 
     private void RecordTrial(QuizManager.TrialResult t)
